@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ご予約のご案内</title>
+<style>
+  :root {
+    --bg: #faf6ef; --card: #fffdf9; --border: #e9ddc9;
+    --text: #3a332e; --muted: #8a7f72; --accent: #b5793a; --accentDark: #95612c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    -webkit-font-smoothing: antialiased; line-height: 1.75;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 22px 18px 90px; }
+  header { text-align: center; padding: 10px 0 20px; }
+  header .shop { font-size: 13px; color: var(--muted); letter-spacing: .08em; }
+  header h1 { font-size: 21px; margin: 6px 0 0; font-weight: 700; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+  .body { white-space: pre-wrap; word-break: break-word; font-size: 15.5px; }
+  .updated { color: var(--muted); font-size: 12px; text-align: right; margin-top: 18px; }
+  .copybar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, rgba(250,246,239,0) 0%, var(--bg) 38%);
+    padding: 22px 18px 18px;
+  }
+  .copybar .inner { max-width: 680px; margin: 0 auto; }
+  button.copy {
+    width: 100%; border: none; border-radius: 11px; padding: 15px;
+    background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  button.copy:active { background: var(--accentDark); }
+  .note { color: var(--muted); font-size: 12px; text-align: center; margin: 9px 0 0; }
+  .err { text-align: center; color: var(--muted); padding: 50px 0; }
+  .toast {
+    position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #3a332e; color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 14px; opacity: 0; transition: all .25s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="shop">Boulangerie BASSE</div>
+    <h1 id="title">　</h1>
+  </header>
+  <div class="card" id="card">
+    <div class="body" id="body">読み込み中...</div>
+    <div class="updated" id="updated"></div>
+  </div>
+</div>
+<div class="copybar" id="copybar" style="display:none">
+  <div class="inner">
+    <button class="copy" id="copyBtn">予約テンプレートをコピー</button>
+    <p class="note">テンプレートをコピーして、必要事項をご記入のうえお送りください。</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+  // HK-01(裏方)のデータAPI。ここからメモの中身を取ってくる。
+  var API_BASE = 'https://hk01-bot.bakedrecords.workers.dev/p/api/';
+  function $(id) { return document.getElementById(id); }
+  function toast(m) {
+    var t = $('toast'); t.textContent = m; t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  // ?id=xxx で表示するメモを切り替え。指定が無ければ予約案内(yoyaku)。
+  var params = new URLSearchParams(location.search);
+  var id = params.get('id') || 'yoyaku';
+  var memoBody = '';
+
+  fetch(API_BASE + id).then(function (r) {
+    if (!r.ok) throw new Error('not found');
+    return r.json();
+  }).then(function (m) {
+    document.title = m.title || 'ご予約のご案内';
+    $('title').textContent = m.title || '';
+    memoBody = (typeof m.body === 'string' && m.body.trim()) ? m.body : '(まだ内容がありません)';
+    $('body').textContent = memoBody;
+    if (m.updatedAt) { $('updated').textContent = '最終更新: ' + String(m.updatedAt).replace('T', ' ').replace('+09:00', ''); }
+    $('copybar').style.display = 'block';
+  }).catch(function () {
+    $('title').textContent = '';
+    $('card').innerHTML = '<div class="err">このページは見つかりませんでした。</div>';
+  });
+
+  var RESERVATION_TEMPLATE = '【日にち】\n【おおよそのご来店予定時刻】\n【お名前】\n【お取り置き希望の商品】';
+  $('copyBtn').onclick = function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(RESERVATION_TEMPLATE).then(
+        function () { toast('予約テンプレートをコピーしました'); },
+        function () { toast('コピーできませんでした'); }
+      );
+    } else {
+      toast('コピーできませんでした');
+    }
+  };
+</script>
+</body>
+</html>
